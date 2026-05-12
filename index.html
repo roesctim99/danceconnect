@@ -1,0 +1,1193 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>DanceConnect — Find your floor.</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,400;0,9..144,700;0,9..144,900;1,9..144,400&family=JetBrains+Mono:wght@400;500&family=Manrope:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink: #0a0a0a;
+    --ink-soft: #141414;
+    --ink-line: #1f1f1f;
+    --paper: #f4f1ea;
+    --paper-dim: #c8c4ba;
+    --hot: #7F77DD;        /* primary lavender purple */
+    --hot-deep: #4a3fb8;   /* deeper purple for depth */
+    --cyan: #00e5ff;       /* electric cyan accent */
+    --lime: #c8ff00;       /* highlight */
+    --muted: #8a8580;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    background: var(--ink);
+    color: var(--paper);
+    font-family: 'Manrope', sans-serif;
+    font-weight: 400;
+    line-height: 1.5;
+    overflow-x: hidden;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Grain overlay for texture */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 1000;
+    opacity: 0.06;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' /%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' /%3E%3C/svg%3E");
+    mix-blend-mode: overlay;
+  }
+
+  .display { font-family: 'Fraunces', serif; font-weight: 900; letter-spacing: -0.03em; line-height: 0.9; }
+  .mono { font-family: 'JetBrains Mono', monospace; font-size: 0.72rem; letter-spacing: 0.1em; text-transform: uppercase; }
+
+  /* ---------- NAV ---------- */
+  nav {
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    z-index: 100;
+    padding: 1.4rem 2.5rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: rgba(10,10,10,0.7);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border-bottom: 1px solid var(--ink-line);
+  }
+  .logo {
+    font-family: 'Fraunces', serif;
+    font-weight: 900;
+    font-size: 1.5rem;
+    letter-spacing: -0.04em;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  .logo-dot {
+    width: 10px; height: 10px;
+    background: var(--hot);
+    border-radius: 50%;
+    box-shadow: 0 0 20px var(--hot);
+    animation: pulse 1.4s ease-in-out infinite;
+  }
+  @keyframes pulse {
+    0%, 100% { transform: scale(1); opacity: 1; }
+    50% { transform: scale(1.4); opacity: 0.6; }
+  }
+  .logo span { color: var(--paper); }
+  .logo span em { color: var(--hot); font-style: normal; }
+
+  .nav-right { display: flex; gap: 2rem; align-items: center; }
+  .lang-toggle {
+    display: flex;
+    gap: 0;
+    border: 1px solid var(--ink-line);
+    border-radius: 999px;
+    padding: 3px;
+    background: var(--ink-soft);
+  }
+  .lang-toggle button {
+    background: none;
+    border: none;
+    color: var(--muted);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.7rem;
+    letter-spacing: 0.1em;
+    padding: 0.4rem 0.9rem;
+    cursor: pointer;
+    border-radius: 999px;
+    transition: all 0.3s ease;
+  }
+  .lang-toggle button.active {
+    background: var(--paper);
+    color: var(--ink);
+  }
+  .nav-cta {
+    background: var(--hot);
+    color: var(--paper);
+    padding: 0.7rem 1.4rem;
+    border-radius: 999px;
+    text-decoration: none;
+    font-weight: 600;
+    font-size: 0.85rem;
+    transition: all 0.3s ease;
+    border: 1px solid var(--hot);
+  }
+  .nav-cta:hover {
+    background: transparent;
+    color: var(--hot);
+    transform: translateY(-2px);
+  }
+
+  /* ---------- HERO ---------- */
+  .hero {
+    min-height: 100vh;
+    padding: 9rem 2.5rem 5rem;
+    position: relative;
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 3rem;
+    overflow: hidden;
+  }
+
+  /* animated background blobs */
+  .blob {
+    position: absolute;
+    border-radius: 50%;
+    filter: blur(100px);
+    opacity: 0.5;
+    z-index: 0;
+    pointer-events: none;
+  }
+  .blob-1 { width: 500px; height: 500px; background: var(--hot); top: 10%; right: -10%; animation: float1 18s ease-in-out infinite; }
+  .blob-2 { width: 400px; height: 400px; background: var(--cyan); bottom: -10%; left: -5%; animation: float2 22s ease-in-out infinite; }
+  .blob-3 { width: 300px; height: 300px; background: var(--hot-deep); top: 40%; left: 30%; opacity: 0.35; animation: float1 25s ease-in-out infinite reverse; }
+  @keyframes float1 {
+    0%, 100% { transform: translate(0,0) scale(1); }
+    50% { transform: translate(-80px, 60px) scale(1.1); }
+  }
+  @keyframes float2 {
+    0%, 100% { transform: translate(0,0) scale(1); }
+    50% { transform: translate(100px, -50px) scale(0.9); }
+  }
+
+  .hero-inner {
+    position: relative;
+    z-index: 2;
+    max-width: 1400px;
+    margin: 0 auto;
+    width: 100%;
+  }
+
+  .hero-meta {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 4rem;
+    color: var(--muted);
+    flex-wrap: wrap;
+    gap: 1rem;
+  }
+  .hero-meta-item { display: flex; align-items: center; gap: 0.6rem; }
+  .hero-meta-item::before {
+    content: '';
+    width: 6px; height: 6px;
+    background: var(--lime);
+    border-radius: 50%;
+  }
+
+  h1.hero-title {
+    font-family: 'Fraunces', serif;
+    font-weight: 900;
+    font-size: clamp(3rem, 10vw, 9rem);
+    line-height: 0.88;
+    letter-spacing: -0.04em;
+    margin-bottom: 2rem;
+  }
+  h1.hero-title .accent { color: var(--hot); font-style: italic; font-weight: 400; }
+  h1.hero-title .underline {
+    display: inline-block;
+    position: relative;
+  }
+  h1.hero-title .underline::after {
+    content: '';
+    position: absolute;
+    bottom: 0.05em; left: 0;
+    width: 100%; height: 6px;
+    background: var(--cyan);
+    z-index: -1;
+    transform: skewX(-15deg);
+  }
+
+  .hero-sub {
+    max-width: 600px;
+    font-size: 1.15rem;
+    color: var(--paper-dim);
+    margin-bottom: 3rem;
+    line-height: 1.55;
+  }
+
+  .hero-search {
+    display: flex;
+    gap: 0;
+    max-width: 700px;
+    background: var(--paper);
+    border-radius: 999px;
+    padding: 6px;
+    box-shadow: 0 30px 80px rgba(127, 119, 221, 0.35);
+  }
+  .hero-search input {
+    flex: 1;
+    border: none;
+    background: transparent;
+    padding: 0.9rem 1.4rem;
+    font-family: 'Manrope', sans-serif;
+    font-size: 1rem;
+    color: var(--ink);
+    outline: none;
+  }
+  .hero-search input::placeholder { color: var(--muted); }
+  .hero-search button {
+    background: var(--ink);
+    color: var(--paper);
+    border: none;
+    padding: 0.9rem 2rem;
+    border-radius: 999px;
+    font-family: 'Manrope', sans-serif;
+    font-weight: 600;
+    font-size: 0.95rem;
+    cursor: pointer;
+    transition: all 0.3s ease;
+  }
+  .hero-search button:hover {
+    background: var(--hot);
+    transform: scale(1.03);
+  }
+
+  .hero-tags {
+    margin-top: 1.5rem;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+    align-items: center;
+  }
+  .hero-tags .label { color: var(--muted); font-family: 'JetBrains Mono', monospace; font-size: 0.7rem; letter-spacing: 0.1em; text-transform: uppercase; margin-right: 0.5rem; }
+  .tag {
+    padding: 0.4rem 0.9rem;
+    border: 1px solid var(--ink-line);
+    border-radius: 999px;
+    font-size: 0.82rem;
+    color: var(--paper-dim);
+    cursor: pointer;
+    transition: all 0.25s ease;
+  }
+  .tag:hover { border-color: var(--hot); color: var(--hot); transform: translateY(-2px); }
+
+  /* ---------- MARQUEE ---------- */
+  .marquee {
+    border-top: 1px solid var(--ink-line);
+    border-bottom: 1px solid var(--ink-line);
+    overflow: hidden;
+    padding: 1.5rem 0;
+    margin: 5rem 0;
+    background: var(--ink-soft);
+  }
+  .marquee-track {
+    display: flex;
+    gap: 4rem;
+    animation: scroll 35s linear infinite;
+    white-space: nowrap;
+  }
+  .marquee-item {
+    font-family: 'Fraunces', serif;
+    font-weight: 700;
+    font-size: 2rem;
+    color: var(--paper);
+    display: flex;
+    align-items: center;
+    gap: 4rem;
+  }
+  .marquee-item::after {
+    content: '✦';
+    color: var(--hot);
+    font-size: 1.2rem;
+  }
+  @keyframes scroll {
+    from { transform: translateX(0); }
+    to { transform: translateX(-50%); }
+  }
+
+  /* ---------- SECTIONS ---------- */
+  section {
+    padding: 6rem 2.5rem;
+    position: relative;
+  }
+  .container {
+    max-width: 1400px;
+    margin: 0 auto;
+    position: relative;
+  }
+  .section-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.8rem;
+    color: var(--muted);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.72rem;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    margin-bottom: 1.5rem;
+  }
+  .section-label::before {
+    content: '';
+    width: 30px; height: 1px;
+    background: var(--hot);
+  }
+  .section-title {
+    font-family: 'Fraunces', serif;
+    font-weight: 700;
+    font-size: clamp(2.2rem, 5.5vw, 4.5rem);
+    line-height: 1;
+    letter-spacing: -0.03em;
+    margin-bottom: 1.5rem;
+    max-width: 900px;
+  }
+  .section-title em { color: var(--hot); font-style: italic; font-weight: 400; }
+  .section-sub {
+    max-width: 600px;
+    color: var(--paper-dim);
+    font-size: 1.05rem;
+    margin-bottom: 4rem;
+  }
+
+  /* ---------- PROBLEM/SOLUTION SPLIT ---------- */
+  .split {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 3rem;
+    align-items: stretch;
+  }
+  .split-card {
+    padding: 3rem 2.5rem;
+    border-radius: 24px;
+    border: 1px solid var(--ink-line);
+    position: relative;
+    overflow: hidden;
+  }
+  .split-card.problem {
+    background: var(--ink-soft);
+  }
+  .split-card.solution {
+    background: linear-gradient(135deg, rgba(127,119,221,0.18) 0%, rgba(0,229,255,0.08) 100%);
+    border-color: var(--hot);
+  }
+  .card-head {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.72rem;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 1rem;
+  }
+  .split-card.solution .card-head { color: var(--hot); }
+  .split-card h3 {
+    font-family: 'Fraunces', serif;
+    font-weight: 700;
+    font-size: 1.8rem;
+    margin-bottom: 1.5rem;
+    line-height: 1.1;
+  }
+  .split-card ul { list-style: none; }
+  .split-card li {
+    padding: 0.7rem 0;
+    border-bottom: 1px solid var(--ink-line);
+    color: var(--paper-dim);
+    display: flex;
+    align-items: center;
+    gap: 0.8rem;
+  }
+  .split-card li:last-child { border-bottom: none; }
+  .split-card.problem li::before {
+    content: '✕';
+    color: #ff4444;
+    font-weight: 700;
+  }
+  .split-card.solution li::before {
+    content: '→';
+    color: var(--lime);
+    font-weight: 700;
+  }
+
+  /* ---------- AUDIENCE SWITCH ---------- */
+  .audience-switch {
+    display: flex;
+    gap: 0;
+    margin-bottom: 3rem;
+    border-bottom: 1px solid var(--ink-line);
+  }
+  .audience-btn {
+    background: none;
+    border: none;
+    color: var(--muted);
+    padding: 1.2rem 2rem;
+    font-family: 'Fraunces', serif;
+    font-size: 1.5rem;
+    font-weight: 400;
+    cursor: pointer;
+    position: relative;
+    transition: color 0.3s ease;
+  }
+  .audience-btn.active { color: var(--paper); font-weight: 700; }
+  .audience-btn.active::after {
+    content: '';
+    position: absolute;
+    bottom: -1px; left: 0; right: 0;
+    height: 3px;
+    background: var(--hot);
+  }
+  .audience-content { display: none; }
+  .audience-content.active { display: block; animation: fadeIn 0.5s ease; }
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* ---------- FEATURE GRID ---------- */
+  .features {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 1.5rem;
+  }
+  .feature {
+    padding: 2rem;
+    background: var(--ink-soft);
+    border: 1px solid var(--ink-line);
+    border-radius: 16px;
+    transition: all 0.4s ease;
+    cursor: default;
+  }
+  .feature:hover {
+    border-color: var(--hot);
+    background: rgba(127, 119, 221, 0.08);
+    transform: translateY(-4px);
+  }
+  .feature-num {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.7rem;
+    color: var(--hot);
+    letter-spacing: 0.1em;
+    margin-bottom: 1rem;
+  }
+  .feature h4 {
+    font-family: 'Fraunces', serif;
+    font-weight: 700;
+    font-size: 1.4rem;
+    margin-bottom: 0.5rem;
+    line-height: 1.1;
+  }
+  .feature p { color: var(--paper-dim); font-size: 0.95rem; }
+
+  /* ---------- STYLES PREVIEW ---------- */
+  .styles-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+    gap: 1rem;
+  }
+  .style-card {
+    aspect-ratio: 4/5;
+    border-radius: 12px;
+    position: relative;
+    overflow: hidden;
+    cursor: pointer;
+    transition: all 0.4s ease;
+  }
+  .style-card:hover { transform: scale(1.03); }
+  .style-card .gradient {
+    position: absolute; inset: 0;
+    transition: opacity 0.3s ease;
+  }
+  .style-card .label {
+    position: absolute;
+    bottom: 1rem; left: 1rem; right: 1rem;
+    font-family: 'Fraunces', serif;
+    font-weight: 700;
+    font-size: 1.3rem;
+    color: var(--paper);
+    z-index: 2;
+    line-height: 1;
+  }
+  .style-card .count {
+    position: absolute;
+    top: 1rem; right: 1rem;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.7rem;
+    color: rgba(255,255,255,0.7);
+    z-index: 2;
+  }
+
+  /* ---------- WAITLIST ---------- */
+  .waitlist {
+    background: var(--paper);
+    color: var(--ink);
+    border-radius: 32px;
+    padding: 5rem 3rem;
+    margin: 4rem 2.5rem;
+    text-align: center;
+    position: relative;
+    overflow: hidden;
+  }
+  .waitlist::before {
+    content: '';
+    position: absolute;
+    top: -50%; left: -10%;
+    width: 400px; height: 400px;
+    background: var(--hot);
+    border-radius: 50%;
+    filter: blur(80px);
+    opacity: 0.3;
+  }
+  .waitlist::after {
+    content: '';
+    position: absolute;
+    bottom: -30%; right: -10%;
+    width: 350px; height: 350px;
+    background: var(--cyan);
+    border-radius: 50%;
+    filter: blur(80px);
+    opacity: 0.3;
+  }
+  .waitlist-inner { position: relative; z-index: 2; max-width: 700px; margin: 0 auto; }
+  .waitlist h2 {
+    font-family: 'Fraunces', serif;
+    font-weight: 900;
+    font-size: clamp(2.2rem, 5vw, 4rem);
+    line-height: 0.95;
+    letter-spacing: -0.03em;
+    margin-bottom: 1.5rem;
+    color: var(--ink);
+  }
+  .waitlist h2 em { font-style: italic; color: var(--hot); }
+  .waitlist p { color: #555; font-size: 1.1rem; margin-bottom: 2.5rem; }
+  .waitlist-form {
+    display: flex;
+    gap: 0.5rem;
+    background: var(--ink);
+    border-radius: 999px;
+    padding: 6px;
+    max-width: 500px;
+    margin: 0 auto;
+  }
+  .waitlist-form input {
+    flex: 1;
+    border: none;
+    background: transparent;
+    color: var(--paper);
+    padding: 0.9rem 1.4rem;
+    font-family: 'Manrope', sans-serif;
+    font-size: 1rem;
+    outline: none;
+  }
+  .waitlist-form input::placeholder { color: var(--muted); }
+  .waitlist-form button {
+    background: var(--hot);
+    color: var(--paper);
+    border: none;
+    padding: 0.9rem 1.8rem;
+    border-radius: 999px;
+    font-family: 'Manrope', sans-serif;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.3s ease;
+  }
+  .waitlist-form button:hover { transform: scale(1.05); }
+  .role-select {
+    display: flex;
+    gap: 0.6rem;
+    justify-content: center;
+    margin-bottom: 1.5rem;
+    flex-wrap: wrap;
+  }
+  .role-select label {
+    padding: 0.5rem 1.2rem;
+    border: 1px solid var(--ink);
+    border-radius: 999px;
+    cursor: pointer;
+    font-size: 0.9rem;
+    transition: all 0.25s ease;
+    color: var(--ink);
+  }
+  .role-select input { display: none; }
+  .role-select input:checked + label {
+    background: var(--ink);
+    color: var(--paper);
+  }
+  .success {
+    display: none;
+    padding: 1rem;
+    color: var(--ink);
+    font-weight: 600;
+  }
+  .success.show { display: block; }
+
+  /* ---------- FOOTER ---------- */
+  footer {
+    border-top: 1px solid var(--ink-line);
+    padding: 3rem 2.5rem 2rem;
+    color: var(--muted);
+  }
+  .footer-inner {
+    max-width: 1400px;
+    margin: 0 auto;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 2rem;
+    flex-wrap: wrap;
+  }
+  .footer-big {
+    font-family: 'Fraunces', serif;
+    font-weight: 900;
+    font-size: clamp(3rem, 12vw, 11rem);
+    line-height: 0.85;
+    letter-spacing: -0.04em;
+    color: var(--paper);
+  }
+  .footer-big em { color: var(--hot); font-style: italic; font-weight: 400; }
+  .footer-meta {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.7rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+
+  /* ---------- RESPONSIVE ---------- */
+  @media (max-width: 900px) {
+    nav { padding: 1rem 1.2rem; }
+    .nav-right { gap: 0.8rem; }
+    .hero { padding: 7rem 1.2rem 4rem; }
+    section { padding: 4rem 1.2rem; }
+    .waitlist { margin: 3rem 1rem; padding: 3rem 1.5rem; }
+    .split { grid-template-columns: 1fr; gap: 1.5rem; }
+    .features { grid-template-columns: 1fr; }
+    .audience-btn { font-size: 1.1rem; padding: 1rem 1rem; }
+    .hero-search { flex-direction: column; border-radius: 24px; }
+    .hero-search input { border-radius: 24px; }
+    .hero-search button { width: 100%; }
+    .waitlist-form { flex-direction: column; border-radius: 24px; }
+    .waitlist-form input { padding: 1rem; }
+    .footer-inner { flex-direction: column; align-items: flex-start; }
+  }
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="logo">
+    <div class="logo-dot"></div>
+    <span>dance<em>connect</em></span>
+  </div>
+  <div class="nav-right">
+    <div class="lang-toggle">
+      <button class="active" data-lang="de">DE</button>
+      <button data-lang="en">EN</button>
+    </div>
+    <a href="#waitlist" class="nav-cta" data-i18n="navCta">Beta beitreten</a>
+  </div>
+</nav>
+
+<!-- HERO -->
+<section class="hero">
+  <div class="blob blob-1"></div>
+  <div class="blob blob-2"></div>
+  <div class="blob blob-3"></div>
+
+  <div class="hero-inner">
+    <div class="hero-meta">
+      <div class="hero-meta-item mono" data-i18n="metaLaunch">Launch Frühjahr 2026 · Nürnberg → Welt</div>
+      <div class="hero-meta-item mono" data-i18n="metaCommunity">Privates Beta · Community-driven</div>
+    </div>
+
+    <h1 class="hero-title">
+      <span data-i18n="heroLine1">Finde dein</span><br>
+      <span class="underline" data-i18n="heroLine2">nächstes Floor.</span><br>
+      <span class="accent" data-i18n="heroLine3">Überall.</span>
+    </h1>
+
+    <p class="hero-sub" data-i18n="heroSub">
+      Salsa in Barcelona heute Abend. Bachata-Festival in Lissabon übers Wochenende. West Coast Workshop in Berlin. DanceConnect bringt jedes Tanzevent der Welt auf eine Karte — kuratiert, durchsuchbar, mit Tickets in einem Klick.
+    </p>
+
+    <div class="hero-search">
+      <input type="text" placeholder="Salsa · Barcelona · heute Abend" data-i18n-placeholder="searchPlaceholder" />
+      <button data-i18n="searchBtn">Events finden</button>
+    </div>
+
+    <div class="hero-tags">
+      <span class="label mono" data-i18n="popular">Beliebt:</span>
+      <span class="tag">Salsa</span>
+      <span class="tag">Bachata</span>
+      <span class="tag">Kizomba</span>
+      <span class="tag">West Coast Swing</span>
+      <span class="tag">Tango</span>
+      <span class="tag">Zouk</span>
+      <span class="tag" data-i18n="tagMore">+ 7 weitere</span>
+    </div>
+  </div>
+</section>
+
+<!-- MARQUEE -->
+<div class="marquee">
+  <div class="marquee-track">
+    <div class="marquee-item">SALSA</div>
+    <div class="marquee-item">BACHATA</div>
+    <div class="marquee-item">KIZOMBA</div>
+    <div class="marquee-item">TANGO</div>
+    <div class="marquee-item">ZOUK</div>
+    <div class="marquee-item">WEST COAST SWING</div>
+    <div class="marquee-item">HIP-HOP</div>
+    <div class="marquee-item">CONTEMPORARY</div>
+    <div class="marquee-item">SALSA</div>
+    <div class="marquee-item">BACHATA</div>
+    <div class="marquee-item">KIZOMBA</div>
+    <div class="marquee-item">TANGO</div>
+    <div class="marquee-item">ZOUK</div>
+    <div class="marquee-item">WEST COAST SWING</div>
+    <div class="marquee-item">HIP-HOP</div>
+    <div class="marquee-item">CONTEMPORARY</div>
+  </div>
+</div>
+
+<!-- PROBLEM / SOLUTION -->
+<section>
+  <div class="container">
+    <div class="section-label mono" data-i18n="labelProblem">Das Problem</div>
+    <h2 class="section-title">
+      <span data-i18n="problemTitle1">Tanzevents sind</span> <em data-i18n="problemTitle2">überall verstreut.</em>
+    </h2>
+    <p class="section-sub" data-i18n="problemSub">
+      WhatsApp-Gruppen, Instagram-Stories, Flyer im Studio, Mundpropaganda. Wer reist, kennt das Problem: Du bist in einer neuen Stadt und weißt nicht, wo heute Abend getanzt wird.
+    </p>
+
+    <div class="split">
+      <div class="split-card problem">
+        <div class="card-head" data-i18n="problemHead">Heute · 2025</div>
+        <h3 data-i18n="problemH">Fragmentierung & Frust</h3>
+        <ul>
+          <li data-i18n="p1">Events versteckt in geschlossenen WhatsApp-Gruppen</li>
+          <li data-i18n="p2">Instagram-Stories sind nach 24h weg</li>
+          <li data-i18n="p3">Keine Filterung nach Stil oder Level</li>
+          <li data-i18n="p4">Reisende finden lokale Szenen nicht</li>
+          <li data-i18n="p5">Veranstalter erreichen nur ihre Bubble</li>
+          <li data-i18n="p6">Ticketkauf läuft über 5 verschiedene Tools</li>
+        </ul>
+      </div>
+      <div class="split-card solution">
+        <div class="card-head" data-i18n="solutionHead">Mit DanceConnect</div>
+        <h3 data-i18n="solutionH">Eine Plattform. Alles drin.</h3>
+        <ul>
+          <li data-i18n="s1">Jedes Event auf einer Karte, in Echtzeit</li>
+          <li data-i18n="s2">Filter nach Stadt, Stil, Level, Datum</li>
+          <li data-i18n="s3">Tickets direkt in der App kaufen</li>
+          <li data-i18n="s4">Favoriten & Erinnerungen pro Event</li>
+          <li data-i18n="s5">Veranstalter erreichen die ganze Szene</li>
+          <li data-i18n="s6">Bewertungen aus der Community</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- AUDIENCE SECTION -->
+<section style="background: var(--ink-soft);">
+  <div class="container">
+    <div class="section-label mono" data-i18n="labelFor">Gemacht für</div>
+    <h2 class="section-title">
+      <span data-i18n="audTitle1">Zwei Seiten,</span> <em data-i18n="audTitle2">ein Tanzfloor.</em>
+    </h2>
+
+    <div class="audience-switch">
+      <button class="audience-btn active" data-audience="dancers" data-i18n="forDancers">Für Tänzer:innen</button>
+      <button class="audience-btn" data-audience="organizers" data-i18n="forOrganizers">Für Veranstalter</button>
+    </div>
+
+    <div class="audience-content active" data-audience="dancers">
+      <div class="features">
+        <div class="feature">
+          <div class="feature-num mono">01 · MAP</div>
+          <h4 data-i18n="f1h">Jedes Event auf der Karte</h4>
+          <p data-i18n="f1p">Eine Karte, alle Events weltweit. Tipp auf die Stadt, sieh was heute, morgen oder am Wochenende läuft.</p>
+        </div>
+        <div class="feature">
+          <div class="feature-num mono">02 · FILTER</div>
+          <h4 data-i18n="f2h">Genau dein Stil</h4>
+          <p data-i18n="f2p">Filter nach Tanzstil, Level, Datum, Preis, Indoor/Outdoor. Speichere deine Lieblings-Filter für die nächste Reise.</p>
+        </div>
+        <div class="feature">
+          <div class="feature-num mono">03 · TICKETS</div>
+          <h4 data-i18n="f3h">Tickets in einem Klick</h4>
+          <p data-i18n="f3p">Kein Hin und Her zwischen 5 Websites. Tickets direkt buchen, Bestätigung in der App, Erinnerung am Eventtag.</p>
+        </div>
+        <div class="feature">
+          <div class="feature-num mono">04 · REISE</div>
+          <h4 data-i18n="f4h">Tanz-Reiseplaner</h4>
+          <p data-i18n="f4p">Plane deine Festivalsaison im Voraus. Sieh, was rund um deine Reise stattfindet. Synchronisiert mit deinem Kalender.</p>
+        </div>
+        <div class="feature">
+          <div class="feature-num mono">05 · COMMUNITY</div>
+          <h4 data-i18n="f5h">Bewertungen, die zählen</h4>
+          <p data-i18n="f5p">Wie war das letzte Festival wirklich? Lies ehrliche Bewertungen aus der Community — nicht nur die Marketing-Phrasen.</p>
+        </div>
+        <div class="feature">
+          <div class="feature-num mono">06 · ALERT</div>
+          <h4 data-i18n="f6h">Verpass nichts mehr</h4>
+          <p data-i18n="f6p">Aktiviere Benachrichtigungen für Lieblings-DJs, Veranstalter oder bestimmte Städte. Frühbucher-Vorteil garantiert.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="audience-content" data-audience="organizers">
+      <div class="features">
+        <div class="feature">
+          <div class="feature-num mono">01 · REACH</div>
+          <h4 data-i18n="o1h">Erreichbarkeit über die Bubble hinaus</h4>
+          <p data-i18n="o1p">Dein Event wird nicht nur von deinen Stammgästen gesehen. Reisende, Workshop-Tänzer, neue Communities.</p>
+        </div>
+        <div class="feature">
+          <div class="feature-num mono">02 · UPLOAD</div>
+          <h4 data-i18n="o2h">Events in 2 Minuten online</h4>
+          <p data-i18n="o2p">Klare Maske, Bilder & Videos hochladen, Ticketlink einbinden, Stil und Level setzen. Fertig.</p>
+        </div>
+        <div class="feature">
+          <div class="feature-num mono">03 · STATS</div>
+          <h4 data-i18n="o3h">Echte Analytics</h4>
+          <p data-i18n="o3p">Wer interessiert sich? Woher kommen die Klicks? Welche Tanzstile ziehen? Daten, die deine Promo besser machen.</p>
+        </div>
+        <div class="feature">
+          <div class="feature-num mono">04 · FEATURED</div>
+          <h4 data-i18n="o4h">Featured-Listings</h4>
+          <p data-i18n="o4p">Push dein Event auf die Startseite oder in Push-Notifications. Bezahlst nur, wenn du extra Sichtbarkeit willst.</p>
+        </div>
+        <div class="feature">
+          <div class="feature-num mono">05 · TICKETING</div>
+          <h4 data-i18n="o5h">Integriertes Ticketing</h4>
+          <p data-i18n="o5p">Verkauf direkt über die Plattform oder verlinke dein bestehendes System. Du behältst die Kontrolle.</p>
+        </div>
+        <div class="feature">
+          <div class="feature-num mono">06 · FREE</div>
+          <h4 data-i18n="o6h">Kostenlos starten</h4>
+          <p data-i18n="o6p">Basis-Listing immer gratis. Pro-Features wie Analytics, Featured und unlimitierte Events ab 19 €/Monat.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- STYLES PREVIEW -->
+<section>
+  <div class="container">
+    <div class="section-label mono" data-i18n="labelStyles">Tanzstile</div>
+    <h2 class="section-title">
+      <span data-i18n="stylesTitle1">Von Salsa bis Shuffle.</span><br>
+      <em data-i18n="stylesTitle2">Jeder Floor zählt.</em>
+    </h2>
+    <p class="section-sub" data-i18n="stylesSub">
+      13+ Tanzstile beim Launch, organisch wachsend mit der Community. Du vermisst deinen Stil? Schreib uns.
+    </p>
+
+    <div class="styles-grid">
+      <div class="style-card" style="background: linear-gradient(135deg, #7F77DD 0%, #ff8c00 100%);">
+        <div class="count mono">SALSA</div>
+        <div class="label">Salsa</div>
+      </div>
+      <div class="style-card" style="background: linear-gradient(135deg, #00e5ff 0%, #4a3fb8 100%);">
+        <div class="count mono">BACHATA</div>
+        <div class="label">Bachata</div>
+      </div>
+      <div class="style-card" style="background: linear-gradient(135deg, #c8ff00 0%, #00b347 100%);">
+        <div class="count mono">KIZOMBA</div>
+        <div class="label">Kizomba</div>
+      </div>
+      <div class="style-card" style="background: linear-gradient(135deg, #4a3fb8 0%, #7F77DD 100%);">
+        <div class="count mono">TANGO</div>
+        <div class="label">Tango</div>
+      </div>
+      <div class="style-card" style="background: linear-gradient(135deg, #ff4444 0%, #4a3fb8 100%);">
+        <div class="count mono">ZOUK</div>
+        <div class="label">Zouk</div>
+      </div>
+      <div class="style-card" style="background: linear-gradient(135deg, #00e5ff 0%, #c8ff00 100%);">
+        <div class="count mono">WCS</div>
+        <div class="label">West Coast Swing</div>
+      </div>
+      <div class="style-card" style="background: linear-gradient(135deg, #ff8c00 0%, #7F77DD 100%);">
+        <div class="count mono">HIP HOP</div>
+        <div class="label">Hip-Hop</div>
+      </div>
+      <div class="style-card" style="background: linear-gradient(135deg, #f4f1ea 0%, #8a8580 100%); color: var(--ink);">
+        <div class="count mono" style="color: rgba(0,0,0,0.6);">CONTEMP</div>
+        <div class="label" style="color: var(--ink);">Contemporary</div>
+      </div>
+      <div class="style-card" style="background: linear-gradient(135deg, #4a3fb8 0%, #00e5ff 100%);">
+        <div class="count mono">STD/LAT</div>
+        <div class="label">Standard/Latein</div>
+      </div>
+      <div class="style-card" style="background: linear-gradient(135deg, #c8ff00 0%, #7F77DD 100%); color: var(--ink);">
+        <div class="count mono" style="color: rgba(0,0,0,0.6);">LINE</div>
+        <div class="label" style="color: var(--ink);">Line Dance</div>
+      </div>
+      <div class="style-card" style="background: linear-gradient(135deg, #7F77DD 0%, #00e5ff 100%);">
+        <div class="count mono">SHUFFLE</div>
+        <div class="label">Shuffle</div>
+      </div>
+      <div class="style-card" style="background: linear-gradient(135deg, #7F77DD 0%, #4a3fb8 100%);">
+        <div class="count mono">URBAN</div>
+        <div class="label">Urban Dance</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- WAITLIST -->
+<div class="waitlist" id="waitlist">
+  <div class="waitlist-inner">
+    <div class="section-label mono" style="color: #555;" data-i18n="labelEarly">Early Access</div>
+    <h2>
+      <span data-i18n="wlTitle1">Wir starten</span> <em data-i18n="wlTitle2">bei dir.</em>
+    </h2>
+    <p data-i18n="wlSub">
+      DanceConnect startet als private Beta in Nürnberg, Bamberg, München und Berlin. Trag dich ein und sei dabei, bevor wir öffentlich gehen.
+    </p>
+
+    <div class="role-select">
+      <input type="radio" name="role" id="role-dancer" value="dancer" checked />
+      <label for="role-dancer" data-i18n="roleDancer">Ich tanze</label>
+      <input type="radio" name="role" id="role-organizer" value="organizer" />
+      <label for="role-organizer" data-i18n="roleOrganizer">Ich veranstalte</label>
+      <input type="radio" name="role" id="role-both" value="both" />
+      <label for="role-both" data-i18n="roleBoth">Beides</label>
+    </div>
+
+    <div class="waitlist-form">
+      <input type="email" id="emailInput" placeholder="deine@email.de" data-i18n-placeholder="emailPlaceholder" />
+      <button id="submitBtn" data-i18n="submitBtn">Auf die Liste</button>
+    </div>
+    <div class="success" id="successMsg" data-i18n="success">✓ Du bist auf der Liste. Wir melden uns vor dem Launch.</div>
+  </div>
+</div>
+
+<footer>
+  <div class="footer-inner">
+    <div class="footer-big">dance<em>connect</em></div>
+    <div class="footer-meta">
+      <div data-i18n="footMade">Made with rhythm in Nürnberg</div>
+      <div style="margin-top: 0.5rem;">© 2026 DanceConnect</div>
+    </div>
+  </div>
+</footer>
+
+<script>
+  // ---------- i18n ----------
+  const translations = {
+    de: {
+      navCta: "Beta beitreten",
+      metaLaunch: "Launch Frühjahr 2026 · Nürnberg → Welt",
+      metaCommunity: "Privates Beta · Community-driven",
+      heroLine1: "Finde dein",
+      heroLine2: "nächstes Floor.",
+      heroLine3: "Überall.",
+      heroSub: "Salsa in Barcelona heute Abend. Bachata-Festival in Lissabon übers Wochenende. West Coast Workshop in Berlin. DanceConnect bringt jedes Tanzevent der Welt auf eine Karte — kuratiert, durchsuchbar, mit Tickets in einem Klick.",
+      searchPlaceholder: "Salsa · Barcelona · heute Abend",
+      searchBtn: "Events finden",
+      popular: "Beliebt:",
+      tagMore: "+ 7 weitere",
+      labelProblem: "Das Problem",
+      problemTitle1: "Tanzevents sind",
+      problemTitle2: "überall verstreut.",
+      problemSub: "WhatsApp-Gruppen, Instagram-Stories, Flyer im Studio, Mundpropaganda. Wer reist, kennt das Problem: Du bist in einer neuen Stadt und weißt nicht, wo heute Abend getanzt wird.",
+      problemHead: "Heute · 2026",
+      problemH: "Fragmentierung & Frust",
+      p1: "Events versteckt in geschlossenen WhatsApp-Gruppen",
+      p2: "Instagram-Stories sind nach 24h weg",
+      p3: "Keine Filterung nach Stil oder Level",
+      p4: "Reisende finden lokale Szenen nicht",
+      p5: "Veranstalter erreichen nur ihre Bubble",
+      p6: "Ticketkauf läuft über 5 verschiedene Tools",
+      solutionHead: "Mit DanceConnect",
+      solutionH: "Eine Plattform. Alles drin.",
+      s1: "Jedes Event auf einer Karte, in Echtzeit",
+      s2: "Filter nach Stadt, Stil, Level, Datum",
+      s3: "Tickets direkt in der App kaufen",
+      s4: "Favoriten & Erinnerungen pro Event",
+      s5: "Veranstalter erreichen die ganze Szene",
+      s6: "Bewertungen aus der Community",
+      labelFor: "Gemacht für",
+      audTitle1: "Zwei Seiten,",
+      audTitle2: "ein Tanzfloor.",
+      forDancers: "Für Tänzer:innen",
+      forOrganizers: "Für Veranstalter",
+      f1h: "Jedes Event auf der Karte",
+      f1p: "Eine Karte, alle Events weltweit. Tipp auf die Stadt, sieh was heute, morgen oder am Wochenende läuft.",
+      f2h: "Genau dein Stil",
+      f2p: "Filter nach Tanzstil, Level, Datum, Preis, Indoor/Outdoor. Speichere deine Lieblings-Filter für die nächste Reise.",
+      f3h: "Tickets in einem Klick",
+      f3p: "Kein Hin und Her zwischen 5 Websites. Tickets direkt buchen, Bestätigung in der App, Erinnerung am Eventtag.",
+      f4h: "Tanz-Reiseplaner",
+      f4p: "Plane deine Festivalsaison im Voraus. Sieh, was rund um deine Reise stattfindet. Synchronisiert mit deinem Kalender.",
+      f5h: "Bewertungen, die zählen",
+      f5p: "Wie war das letzte Festival wirklich? Lies ehrliche Bewertungen aus der Community — nicht nur die Marketing-Phrasen.",
+      f6h: "Verpass nichts mehr",
+      f6p: "Aktiviere Benachrichtigungen für Lieblings-DJs, Veranstalter oder bestimmte Städte. Frühbucher-Vorteil garantiert.",
+      o1h: "Erreichbarkeit über die Bubble hinaus",
+      o1p: "Dein Event wird nicht nur von deinen Stammgästen gesehen. Reisende, Workshop-Tänzer, neue Communities.",
+      o2h: "Events in 2 Minuten online",
+      o2p: "Klare Maske, Bilder & Videos hochladen, Ticketlink einbinden, Stil und Level setzen. Fertig.",
+      o3h: "Echte Analytics",
+      o3p: "Wer interessiert sich? Woher kommen die Klicks? Welche Tanzstile ziehen? Daten, die deine Promo besser machen.",
+      o4h: "Featured-Listings",
+      o4p: "Push dein Event auf die Startseite oder in Push-Notifications. Bezahlst nur, wenn du extra Sichtbarkeit willst.",
+      o5h: "Integriertes Ticketing",
+      o5p: "Verkauf direkt über die Plattform oder verlinke dein bestehendes System. Du behältst die Kontrolle.",
+      o6h: "Kostenlos starten",
+      o6p: "Basis-Listing immer gratis. Pro-Features wie Analytics, Featured und unlimitierte Events ab 19 €/Monat.",
+      labelStyles: "Tanzstile",
+      stylesTitle1: "Von Salsa bis Shuffle.",
+      stylesTitle2: "Jeder Floor zählt.",
+      stylesSub: "13+ Tanzstile beim Launch, organisch wachsend mit der Community. Du vermisst deinen Stil? Schreib uns.",
+      labelEarly: "Early Access",
+      wlTitle1: "Wir starten",
+      wlTitle2: "bei dir.",
+      wlSub: "DanceConnect startet als private Beta in Nürnberg, Bamberg, München und Berlin. Trag dich ein und sei dabei, bevor wir öffentlich gehen.",
+      roleDancer: "Ich tanze",
+      roleOrganizer: "Ich veranstalte",
+      roleBoth: "Beides",
+      emailPlaceholder: "deine@email.de",
+      submitBtn: "Auf die Liste",
+      success: "✓ Du bist auf der Liste. Wir melden uns vor dem Launch.",
+      footMade: "Made with rhythm in Nürnberg"
+    },
+    en: {
+      navCta: "Join the beta",
+      metaLaunch: "Launching spring 2026 · Nuremberg → world",
+      metaCommunity: "Private beta · Community-driven",
+      heroLine1: "Find your",
+      heroLine2: "next floor.",
+      heroLine3: "Anywhere.",
+      heroSub: "Salsa in Barcelona tonight. Bachata festival in Lisbon this weekend. West Coast workshop in Berlin. DanceConnect puts every dance event in the world on one map — curated, searchable, tickets in one click.",
+      searchPlaceholder: "Salsa · Barcelona · tonight",
+      searchBtn: "Find events",
+      popular: "Popular:",
+      tagMore: "+ 7 more",
+      labelProblem: "The problem",
+      problemTitle1: "Dance events are",
+      problemTitle2: "scattered everywhere.",
+      problemSub: "WhatsApp groups, Instagram stories, studio flyers, word of mouth. If you travel, you know the pain: new city, no idea where to dance tonight.",
+      problemHead: "Today · 2026",
+      problemH: "Fragmentation & frustration",
+      p1: "Events buried in closed WhatsApp groups",
+      p2: "Instagram stories gone after 24h",
+      p3: "No filtering by style or level",
+      p4: "Travellers can't find local scenes",
+      p5: "Organizers only reach their bubble",
+      p6: "Ticket buying spread across 5 tools",
+      solutionHead: "With DanceConnect",
+      solutionH: "One platform. All of it.",
+      s1: "Every event on one map, in real time",
+      s2: "Filter by city, style, level, date",
+      s3: "Buy tickets directly in the app",
+      s4: "Favourites & reminders per event",
+      s5: "Organizers reach the whole scene",
+      s6: "Reviews straight from the community",
+      labelFor: "Built for",
+      audTitle1: "Two sides,",
+      audTitle2: "one dance floor.",
+      forDancers: "For dancers",
+      forOrganizers: "For organizers",
+      f1h: "Every event on the map",
+      f1p: "One map, every event worldwide. Tap a city, see what's on tonight, tomorrow, or this weekend.",
+      f2h: "Exactly your style",
+      f2p: "Filter by style, level, date, price, indoor/outdoor. Save your favourite filters for the next trip.",
+      f3h: "Tickets in one click",
+      f3p: "No more bouncing between 5 sites. Book directly, get confirmation in-app, get reminded on event day.",
+      f4h: "Dance trip planner",
+      f4p: "Plan your festival season ahead. See what's happening around your trip. Synced with your calendar.",
+      f5h: "Reviews that count",
+      f5p: "How was the last festival really? Read honest community reviews — not just the marketing lines.",
+      f6h: "Never miss again",
+      f6p: "Get alerts for favourite DJs, organizers or specific cities. Early-bird advantage guaranteed.",
+      o1h: "Reach beyond your bubble",
+      o1p: "Your event reaches more than your regulars. Travellers, workshop dancers, new communities.",
+      o2h: "Events live in 2 minutes",
+      o2p: "Clear form, upload photos & videos, link tickets, set style and level. Done.",
+      o3h: "Real analytics",
+      o3p: "Who's interested? Where do clicks come from? Which styles convert? Data that makes your promo smarter.",
+      o4h: "Featured listings",
+      o4p: "Push your event to the homepage or into push notifications. Pay only when you want extra reach.",
+      o5h: "Integrated ticketing",
+      o5p: "Sell directly via the platform or link your existing system. You stay in control.",
+      o6h: "Free to start",
+      o6p: "Basic listing always free. Pro features like analytics, featured slots and unlimited events from €19/month.",
+      labelStyles: "Styles",
+      stylesTitle1: "From salsa to shuffle.",
+      stylesTitle2: "Every floor counts.",
+      stylesSub: "13+ dance styles at launch, growing organically with the community. Missing your style? Drop us a line.",
+      labelEarly: "Early access",
+      wlTitle1: "We start",
+      wlTitle2: "with you.",
+      wlSub: "DanceConnect launches as a private beta in Nuremberg, Bamberg, Munich and Berlin. Sign up and be there before we go public.",
+      roleDancer: "I dance",
+      roleOrganizer: "I organize",
+      roleBoth: "Both",
+      emailPlaceholder: "you@email.com",
+      submitBtn: "Get on the list",
+      success: "✓ You're on the list. We'll be in touch before launch.",
+      footMade: "Made with rhythm in Nuremberg"
+    }
+  };
+
+  function setLang(lang) {
+    document.documentElement.lang = lang;
+    document.querySelectorAll('[data-i18n]').forEach(el => {
+      const key = el.getAttribute('data-i18n');
+      if (translations[lang][key]) el.textContent = translations[lang][key];
+    });
+    document.querySelectorAll('[data-i18n-placeholder]').forEach(el => {
+      const key = el.getAttribute('data-i18n-placeholder');
+      if (translations[lang][key]) el.setAttribute('placeholder', translations[lang][key]);
+    });
+    document.querySelectorAll('.lang-toggle button').forEach(b => {
+      b.classList.toggle('active', b.dataset.lang === lang);
+    });
+    localStorage_safe_set('lang', lang);
+  }
+
+  // Safe localStorage (artifacts don't support it, but try-catch keeps it functional outside)
+  function localStorage_safe_set(k, v) { try { localStorage.setItem(k, v); } catch(e) {} }
+  function localStorage_safe_get(k) { try { return localStorage.getItem(k); } catch(e) { return null; } }
+
+  document.querySelectorAll('.lang-toggle button').forEach(btn => {
+    btn.addEventListener('click', () => setLang(btn.dataset.lang));
+  });
+
+  // ---------- Audience switch ----------
+  document.querySelectorAll('.audience-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const aud = btn.dataset.audience;
+      document.querySelectorAll('.audience-btn').forEach(b => b.classList.toggle('active', b === btn));
+      document.querySelectorAll('.audience-content').forEach(c => {
+        c.classList.toggle('active', c.dataset.audience === aud);
+      });
+    });
+  });
+
+  // ---------- Waitlist form ----------
+  document.getElementById('submitBtn').addEventListener('click', () => {
+    const email = document.getElementById('emailInput').value.trim();
+    if (!email || !email.includes('@')) {
+      document.getElementById('emailInput').style.boxShadow = 'inset 0 0 0 2px #ff4444';
+      return;
+    }
+    document.getElementById('emailInput').style.boxShadow = 'none';
+    document.querySelector('.waitlist-form').style.display = 'none';
+    document.getElementById('successMsg').classList.add('show');
+  });
+
+  document.getElementById('emailInput').addEventListener('keypress', (e) => {
+    if (e.key === 'Enter') document.getElementById('submitBtn').click();
+  });
+
+  // Init
+  const saved = localStorage_safe_get('lang') || 'de';
+  setLang(saved);
+</script>
+
+</body>
+</html>
